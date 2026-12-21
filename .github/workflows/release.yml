@@ -17,8 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check tag matches VERSION in gigachad.py
         run: |
+          tag="${GITHUB_REF_NAME#v}"
           version="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' gigachad.py)"
-          version="$(python3 -c 'import gigachad; print(gigachad.VERSION)')"
           if [ "$tag" != "$version" ]; then
             echo "tag v$tag does not match VERSION=$version in gigachad.py" >&2
             exit 1
