@@ -1,0 +1,121 @@
+# Gigachad CLI
+
+`gigachad` turns a vague description of what you want to do in your terminal
+into a concrete shell command, shows it to you, and runs it only after you
+confirm.
+
+```
+$ gigachad disable gpg signing for current repo
+
+  git config --local commit.gpgsign false
+
+  Configures the current repository to not invoke gpg signing on commits.
+
+  [Enter] run   [e] edit   [Esc] cancel
+```
+
+This file is the **master specification** of the project. Everything else in
+the repository (technical design, tests, the script itself) is derived from it.
+When the desired behaviour changes, change it here first.
+
+- [DESIGN.md](DESIGN.md) — project structure and technical specification
+  (how the behaviour below is realised; changes more often than this file).
+- [AGENTS.md](AGENTS.md) — how work on this project is done and where things
+  are documented.
+
+## What the user gets
+
+### The command
+
+- Prefix: `gigachad`. Everything after it is the request, written in plain
+  language, no quoting required: `gigachad list files larger than 100MB here`.
+- The request is sent to an LLM through [omp](https://github.com/can1357/oh-my-pi)
+  (the user's agent harness). Every invocation is a **fresh session**: no
+  memory of earlier requests, nothing saved.
+- The model never executes anything. The **only** thing it can do is answer
+  through the protocol defined by this project: propose one or more commands,
+  or ask one clarifying question. It has no file, shell, web, or other tools,
+  and no project context files, skills, rules, or extensions are loaded.
+
+### The proposal
+
+- The script presents one proposal, or up to three when the request is
+  genuinely ambiguous (the model may offer several so the user does not need
+  another round-trip).
+- Each proposal has two clearly separated parts: the **command** (exactly what
+  will run) and a one-line **explanation** (what it does, in plain words).
+- The output is formatted to the width of the terminal, with the command
+  visually distinct from the explanation.
+
+### Confirming
+
+- Nothing runs automatically.
+- Single proposal: `Enter` runs it. Multiple proposals: the first is
+  highlighted; arrow keys or the proposal number move the highlight; `Enter`
+  runs the highlighted one.
+- `e` opens the highlighted command for editing on the current line before
+  running it.
+- `Esc`, `Ctrl+C`, `Backspace`, `q`, `n`, or any other unrecognised key cancels.
+  Cancelling never runs anything and exits with a non-zero status.
+- When the terminal does not support single-key input (for example when
+  output is piped), the same choices are offered as a one-line text prompt
+  (`Enter` = run, number = pick, `e` = edit, anything else = cancel).
+
+### Running
+
+- A confirmed command is executed by the script in the user's shell
+  (`bash` on Git Bash / Linux / macOS) from the current directory, with the
+  command's output going straight to the terminal. The script exits with the
+  command's exit status.
+- Because the command runs in a child shell, changes to shell state
+  (`cd`, `export`, aliases) do not persist in the calling shell. The script
+  will say so when a proposed command only makes sense in the current shell.
+
+### Asking back
+
+- If the request is too vague to propose anything sensible, the model may ask
+  **one** question. The user answers on the command line; the answer together
+  with the original request and the question are sent again in a new fresh
+  session.
+- At most three question rounds per invocation; after that the model must
+  propose or give up with a short reason.
+- Asking back is a last resort, not a habit: the model is instructed to prefer
+  offering alternatives over asking.
+
+### Context given to the model
+
+Only these facts about the environment accompany the request:
+
+- operating system (e.g. Windows 11, Linux),
+- shell in use (e.g. Git Bash / MINGW64, bash, zsh),
+- current working directory path.
+
+Nothing else is read from the machine. The model therefore reasons about the
+project only from the directory path and the request itself.
+
+### Options
+
+- `gigachad -n <request>` / `--dry-run`: print the proposal(s) and exit without
+  prompting or running anything.
+- `gigachad --model <id-or-role> <request>`: choose the omp model; defaults to
+  omp's configured default model. The environment variable `GIGACHAD_MODEL`
+  sets the same thing.
+- `gigachad --help`, `gigachad --version`.
+
+### Installation
+
+- Requirements: Python 3.12 or newer, `omp` installed and authenticated.
+- The script is a single file with no dependencies beyond the Python standard
+  library. Put it anywhere and alias it in your shell rc:
+
+  ```sh
+  alias gigachad='python /path/to/gigachad.py'
+  ```
+
+## Non-goals
+
+- No persistent history, learning, or memory between invocations.
+- No automatic execution of anything.
+- No reading of files, git state, or environment variables beyond those listed
+  under *Context given to the model*.
+- No support for Python older than 3.12.
