@@ -604,6 +604,87 @@ def execute(command: str, ctx: Context) -> int:
         return 130
 
 
+# --------------------------------------------------------------------------- install
+
+RC_CANDIDATES = (".bashrc", ".bash_profile", ".profile", ".zshrc", ".bash_aliases")
+ALIAS_PREFIX = "alias gigachad="
+
+
+@dataclass(frozen=True)
+class InstallPlan:
+    path: Path
+    content: str  # full new file content
+    description: str  # what will happen, for the menu
+
+
+def _slash(path: str) -> str:
+    return path.replace("\\", "/")
+
+
+def alias_line(python: str = sys.executable, script: str = __file__) -> str:
+    python, script = _slash(python), _slash(str(Path(script).resolve()))
+    for value in (python, script):
+        if any(ch in value for ch in "\"'$`"):
+            raise UsageError(f"cannot quote path for an alias: {value}")
+    return f"{ALIAS_PREFIX}'\"{python}\" \"{script}\"'"
+
+
+def rc_candidates(home: Path) -> list[Path]:
+    """Existing rc files, largest first; `~/.bashrc` (to be created) when none exist."""
+    existing = [home / name for name in RC_CANDIDATES if (home / name).is_file()]
+    existing.sort(key=lambda path: path.stat().st_size, reverse=True)
+    return existing or [home / ".bashrc"]
+
+
+def _display_path(path: Path, home: Path) -> str:
+    try:
+        return "~/" + _slash(str(path.relative_to(home)))
+    except ValueError:
+        return _slash(str(path))
+
+
+def install_plan(path: Path, line: str, home: Path) -> InstallPlan:
+    shown = _display_path(path, home)
+    if not path.is_file():
+        return InstallPlan(path, line + "\n", f"create {shown} with this line")
+    text = path.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    for index, existing in enumerate(lines):
+        if existing.startswith(ALIAS_PREFIX):
+            if existing == line:
+                return InstallPlan(path, text, f"already up to date in {shown} (line {index + 1}); nothing to write")
+            lines[index] = line
+            content = "\n".join(lines) + "\n"
+            return InstallPlan(path, content, f"replace line {index + 1} of {shown}: {existing}")
+    size = f"{path.stat().st_size} bytes, {len(lines)} lines"
+    separator = "" if text == "" or text.endswith("\n\n") else ("\n" if text.endswith("\n") else "\n\n")
+    return InstallPlan(path, text + separator + line + "\n", f"append to {shown} ({size})")
+
+
+def run_install(io: TerminalIO, home: Path) -> int:
+    line = alias_line()
+    io.write(f"gigachad --install will add this line to a shell rc file:\n\n  {line}\n\n")
+    candidates = rc_candidates(home)
+    while True:
+        plans = [install_plan(path, line, home) for path in candidates]
+        proposals = tuple(Proposal(_display_path(plan.path, home), plan.description) for plan in plans)
+        picked = choose(proposals, io)
+        if picked is None:
+            io.write("cancelled\n")
+            return 1
+        chosen = next((plan for plan, proposal in zip(plans, proposals) if proposal.command == picked), None)
+        if chosen is None:  # edited: a custom path, go through the preview again
+            candidates = [Path(os.path.expanduser(picked)).resolve()]
+            continue
+        if chosen.content != (chosen.path.read_text(encoding="utf-8") if chosen.path.is_file() else None):
+            chosen.path.parent.mkdir(parents=True, exist_ok=True)
+            with chosen.path.open("w", encoding="utf-8", newline="\n") as handle:
+                handle.write(chosen.content)
+        shown = _display_path(chosen.path, home)
+        io.write(f"installed: {shown}\nrun `source {shown}` or open a new terminal\n")
+        return 0
+
+
 # --------------------------------------------------------------------------- cli
 
 
@@ -628,9 +709,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--note", action="store_true", help="save the request text as a persistent note")
     parser.add_argument("--notes", action="store_true", help="list persistent notes")
     parser.add_argument("--forget", type=int, metavar="N", help="remove persistent note N")
+    parser.add_argument("--install", action="store_true", help="add the gigachad alias to your shell rc file")
     parser.add_argument("--version", action="version", version=f"gigachad {VERSION}")
     args = parser.parse_args(argv)
-    modes = [name for name in ("note", "notes") if getattr(args, name)]
+    modes = [name for name in ("note", "notes", "install") if getattr(args, name)]
     if args.forget is not None:
         modes.append("forget")
     if len(modes) > 1:
@@ -717,6 +799,8 @@ def run_request(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     try:
         args = parse_args(sys.argv[1:] if argv is None else argv)
+        if args.install:
+            return run_install(TerminalIO(raw=not args.no_raw), Path.home())
         if args.note or args.notes or args.forget is not None:
             return run_notes_command(args)
         return run_request(args)
