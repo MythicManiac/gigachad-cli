@@ -262,6 +262,32 @@ used automatically.
 unchanged, stdio inherited. Exit status of gigachad = exit status of the
 command. On Windows `cmd` fallback the argv is `["cmd", "/c", command]`.
 
+## `--install`
+
+- Alias line: `alias gigachad='"<python>" "<script>"'` where `<python>` is
+  `sys.executable` and `<script>` is `Path(__file__).resolve()`, both with
+  backslashes turned into `/` (Git Bash accepts `C:/...`). Inner double
+  quotes handle spaces (`C:/Program Files/...`); a path containing a quote
+  character is refused with a usage error rather than mis-quoted.
+- Candidates: `~/.bashrc`, `~/.bash_profile`, `~/.profile`, `~/.zshrc`,
+  `~/.bash_aliases` (`Path.home()`; on Git Bash this is `%USERPROFILE%`,
+  the same directory as bash's `~`). Existing files are offered sorted by
+  size descending (largest preselected). With no existing file the single
+  candidate is `~/.bashrc` (to be created).
+- Plan per candidate: if the file has a line starting with `alias gigachad=`
+  the plan is *replace line N* (old line shown), otherwise *append* (a
+  leading blank line is added when the file does not end with one).
+- UI: the alias line is printed once, then the candidates go through
+  `choose()` as `Proposal(command=<~/path>, explanation=<plan>)`; `Enter`
+  applies the plan to the highlighted file. `e` returns a custom path,
+  which is planned and shown as a single-option menu before applying.
+  Cancel → exit 1, file untouched. Success prints
+  `installed: <path>` and a reminder to `source` it or open a new
+  terminal, exit 0.
+- Writes are atomic per file (`write_text` of the full new content); no
+  backup is made since the change is a one-line append/replace that was
+  previewed.
+
 ## Exit codes
 
 | code | meaning |
@@ -277,6 +303,7 @@ command. On Windows `cmd` fallback the argv is `["cmd", "/c", command]`.
 ```
 gigachad [-n|--dry-run] [--model ID] [--no-raw] REQUEST...
 gigachad --note TEXT... | --notes | --forget N
+gigachad --install
 gigachad --version | -h
 ```
 
@@ -306,6 +333,8 @@ each seam:
 - `choose(proposals, io) -> Choice` — the menu loop over an `io` object that
   bundles `read_key`, `write`, `width`, `edit`; tests inject a scripted one
 - `execute(command, ctx) -> int`
+- `alias_line() -> str`, `rc_candidates(home) -> list[Path]`,
+  `install_plan(path, line) -> InstallPlan` (pure), `run_install(io, home)`
 - `main(argv) -> int`
 
 ## Testing strategy
@@ -325,6 +354,9 @@ each seam:
   output) covering: Enter on single, arrow/number selection, edit, cancel
   keys, Ctrl+C, line-mode prompt.
 - `execute` is tested with a harmless command (`exit 3` → 3).
+- `--install` is tested under a `tmp_path` home: candidate ordering,
+  append vs replace plans, custom path via `e`, cancel leaves files
+  untouched, and the written alias line resolves to absolute paths.
 - Nothing in the suite spawns the real `omp`; live verification is manual.
 
 ## Dev environment

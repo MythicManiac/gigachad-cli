@@ -132,6 +132,23 @@ $ gigachad --note ffmpeg is available
   alias gigachad='python /path/to/gigachad.py'
   ```
 
+- Or let it do that for you:
+
+  ```
+  $ python /path/to/gigachad.py --install
+  ```
+
+  `--install` works from any directory: it resolves the absolute paths of the
+  Python interpreter running it and of the script itself, builds the alias
+  line, and offers to add it to a shell rc file. It looks for the usual
+  files (`~/.bashrc`, `~/.bash_profile`, `~/.profile`, `~/.zshrc`,
+  `~/.bash_aliases`); when several exist they are offered through the same
+  menu as command proposals, the one with the most content preselected. If
+  none exist, `~/.bashrc` is created. The exact line and the exact edit
+  (append, or replace an existing `gigachad` alias) are shown before
+  anything is written; nothing is written without confirmation. `e` lets
+  the user type a different rc file path.
+
 ## Non-goals
 
 - No persistent history, learning, or memory between invocations beyond the
