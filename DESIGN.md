@@ -82,8 +82,10 @@ omp -p --mode json
 - `--model` is added only when `--model` was given on the gigachad command
   line or `GIGACHAD_MODEL` is set.
 
-The omp binary is `omp` on `PATH`; `GIGACHAD_OMP_BIN` overrides it (used by
-tests to substitute a fake and by users with non-standard installs).
+The omp binary is `omp` on `PATH` (resolved with `shutil.which`, so the
+`.exe` shim on Windows is found); `GIGACHAD_OMP_BIN` overrides it. A value
+ending in `.py` is run under the current interpreter, which is how the tests
+substitute `tests/fake_omp.py` portably.
 
 A missing binary, non-zero exit, or a stream without an assistant message is
 reported on stderr with omp's stderr tail and exits with status 2.
@@ -293,7 +295,7 @@ each seam:
 - `notes_path() -> Path`, `read_notes(path) -> list[str]`,
   `append_note(path, text)`, `forget_note(path, index) -> str`
 - `build_system_prompt(final_round: bool) -> str`
-- `build_user_prompt(ctx, notes, history) -> str`
+- `build_user_prompt(ctx, notes, request, history) -> str`
 - `run_omp(system_prompt, user_prompt, model) -> str` — spawns the binary,
   returns assistant text; raises `OmpError`
 - `extract_assistant_text(json_lines) -> str` — pure; also checks
