@@ -150,6 +150,10 @@ Environment:
   shell: Git Bash (MINGW64), bash
   cwd: E:/Code/foo
 
+User notes (background the user saved earlier; use only if relevant):
+- tokei is available for counting lines of code
+- ffmpeg is available
+
 Request: disable gpg signing for current repo
 ```
 
@@ -174,7 +178,26 @@ Each round is a brand-new omp process; the history lives only in this text.
 - cwd: `os.getcwd()` with backslashes normalised to `/` on Windows (Git Bash
   convention).
 
-No git calls, no file reads.
+No git calls. The only file read is the notes file (below).
+
+## Persistent notes
+
+- Location: `$GIGACHAD_HOME/notes`, default `~/.gigachad/notes`
+  (`Path.home()`); the directory is created on first `--note`.
+- Format: UTF-8 text, one note per line, in insertion order. Blank lines
+  and surrounding whitespace are ignored on read, so the file can be edited
+  by hand. A note given with embedded newlines is collapsed to one line.
+- `--note TEXT...`: joins the arguments with spaces, appends one line, prints
+  `noted (N notes)` to stderr, exit 0. Nothing is sent to omp.
+- `--notes`: prints `1  text` per note to stdout (`no notes` on stderr when
+  empty), exit 0.
+- `--forget N`: removes the 1-based note N, rewrites the file, prints
+  `forgot: text`; out-of-range N → usage error, exit 2.
+- The three note flags are mutually exclusive with each other and with a
+  request; mixing them is a usage error.
+- On every request, the notes are read once and rendered into the user
+  prompt as the `User notes` section shown above; the section is omitted
+  when there are no notes. The model never writes notes.
 
 ## Terminal UI
 
@@ -250,13 +273,15 @@ command. On Windows `cmd` fallback the argv is `["cmd", "/c", command]`.
 ## Command-line interface
 
 ```
-gigachad [-n|--dry-run] [--model ID] [--no-raw] [--version] [-h] REQUEST...
+gigachad [-n|--dry-run] [--model ID] [--no-raw] REQUEST...
+gigachad --note TEXT... | --notes | --forget N
+gigachad --version | -h
 ```
 
 `REQUEST...` is joined with single spaces. An empty request prints usage and
-exits 2. `GIGACHAD_MODEL` and `GIGACHAD_OMP_BIN` are the only environment
-variables read besides shell/OS detection (`MSYSTEM`, `SHELL`, `NO_COLOR`,
-`COLUMNS`).
+exits 2. `GIGACHAD_MODEL`, `GIGACHAD_OMP_BIN`, and `GIGACHAD_HOME` are the
+only environment variables read besides shell/OS detection (`MSYSTEM`,
+`SHELL`, `NO_COLOR`, `COLUMNS`).
 
 ## Code structure inside `gigachad.py`
 
@@ -265,8 +290,10 @@ each seam:
 
 - `parse_args(argv) -> Namespace`
 - `collect_context() -> Context` (os, shell label, shell argv, cwd)
+- `notes_path() -> Path`, `read_notes(path) -> list[str]`,
+  `append_note(path, text)`, `forget_note(path, index) -> str`
 - `build_system_prompt(final_round: bool) -> str`
-- `build_user_prompt(ctx, history) -> str`
+- `build_user_prompt(ctx, notes, history) -> str`
 - `run_omp(system_prompt, user_prompt, model) -> str` — spawns the binary,
   returns assistant text; raises `OmpError`
 - `extract_assistant_text(json_lines) -> str` — pure; also checks
@@ -283,7 +310,8 @@ each seam:
 
 - Pure functions (`parse_reply`, `extract_assistant_text`,
   `render_proposals`, prompt builders, context detection with patched
-  environment) are unit-tested directly.
+  environment, note file read/append/forget under a `tmp_path`
+  `GIGACHAD_HOME`) are unit-tested directly.
 - `run_omp` is tested end-to-end through `tests/fake_omp.py`, selected via
   `GIGACHAD_OMP_BIN`. The fake validates the flags gigachad is required to
   pass (fails loudly if `--no-tools` or `--no-session` is missing), reads the

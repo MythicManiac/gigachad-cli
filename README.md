@@ -88,10 +88,30 @@ Only these facts about the environment accompany the request:
 
 - operating system (e.g. Windows 11, Linux),
 - shell in use (e.g. Git Bash / MINGW64, bash, zsh),
-- current working directory path.
+- current working directory path,
+- the user's persistent notes (see below), verbatim.
 
 Nothing else is read from the machine. The model therefore reasons about the
-project only from the directory path and the request itself.
+project only from the directory path, the notes, and the request itself.
+
+### Persistent notes
+
+The user can tell gigachad things worth remembering across invocations, such
+as tools that are installed system-wide:
+
+```
+$ gigachad --note tokei is available for counting lines of code
+$ gigachad --note ffmpeg is available
+```
+
+- Notes are short free-text lines, written by the user only; gigachad never
+  adds notes on its own.
+- They are stored in `~/.gigachad/notes` (one note per line, plain text,
+  editable by hand) and sent with every request under a heading that marks
+  them as background that may or may not be relevant.
+- `gigachad --notes` lists them numbered; `gigachad --forget N` removes
+  note N.
+- `GIGACHAD_HOME` overrides the `~/.gigachad` directory.
 
 ### Options
 
@@ -114,7 +134,8 @@ project only from the directory path and the request itself.
 
 ## Non-goals
 
-- No persistent history, learning, or memory between invocations.
+- No persistent history, learning, or memory between invocations beyond the
+  notes the user writes explicitly.
 - No automatic execution of anything.
 - No reading of files, git state, or environment variables beyond those listed
   under *Context given to the model*.
