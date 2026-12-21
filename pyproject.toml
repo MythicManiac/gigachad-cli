@@ -1,0 +1,19 @@
+[tool.poetry]
+name = "gigachad-cli"
+version = "0.1.0"
+description = "Turn a plain-language request into a confirmed shell command via omp"
+authors = ["Mythic <mythicmaniac@gmail.com>"]
+readme = "README.md"
+
+[tool.poetry.dependencies]
+python = ">=3.12"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.3"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

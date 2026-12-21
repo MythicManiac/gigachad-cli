@@ -42,7 +42,8 @@ DESIGN.md. Never change behaviour in code without the README reflecting it.
   decided unilaterally. The bar: the stdlib solution is unmaintainable, not
   merely inconvenient.
 - Dev dependencies are managed with the system-wide `poetry`
-  (`pyproject.toml`, `package-mode = false`). Tests use `pytest`.
+  (`pyproject.toml`; install with `poetry install --no-root`). Tests use
+  `pytest`.
 - Tests never invoke the real `omp`. They emulate omp's documented
   behaviour (`tests/fake_omp.py`) based on omp's CLI reference and the JSON
   event stream shape recorded in DESIGN.md. Live testing against the real

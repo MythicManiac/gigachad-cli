@@ -328,9 +328,10 @@ each seam:
 ## Dev environment
 
 ```
-poetry install        # creates the venv with pytest
+poetry install --no-root   # creates the venv with pytest
 poetry run pytest
 python gigachad.py -n "list files"   # manual run against real omp
 ```
 
-`pyproject.toml` uses `package-mode = false`; the script is not packaged.
+The script is not packaged: always install with `--no-root` (the installed
+poetry 1.7 has no `package-mode`).
