@@ -15,8 +15,8 @@ tests/             pytest suite; never invokes the real omp binary
   test_*.py
 pyproject.toml     poetry project; no runtime dependencies, pytest as dev dependency
 .github/workflows/
-  test.yml         pytest on ubuntu/windows/macos x Python 3.12/3.13 (push, PR)
-  release.yml      on tag v*: run test.yml, then publish gigachad.py as a GitHub release asset
+  test.yml         pytest on ubuntu/windows/macos x Python 3.12/3.13 (PRs; reused by release)
+  release.yml      every push to master: run test.yml, then tag v<MAJOR>.<N> and publish gigachad.py
 README.md          master spec (end-user behaviour)
 DESIGN.md          this file
 AGENTS.md          how work on this repository is done
@@ -375,12 +375,23 @@ poetry 1.7 has no `package-mode`).
 
 ## CI and releases
 
-- `test.yml` runs the suite on every push to `master` and every pull
-  request, across Linux, Windows, and macOS with Python 3.12 and 3.13.
-  Windows coverage matters: the raw-key and shell-detection paths differ
-  there, and the fake-omp `.py` substitution must work under both
-  interpreters.
-- `release.yml` triggers on a `v*` tag, reuses `test.yml`, verifies that the
-  tag equals `VERSION` in `gigachad.py`, and creates a GitHub release with
-  `gigachad.py` as its only asset (`gh release create --generate-notes`).
-  The script is the release; there is no packaging step.
+- `test.yml` runs the suite on pull requests and as a reusable workflow,
+  across Linux, Windows, and macOS with Python 3.12 and 3.13. Windows
+  coverage matters: the raw-key and shell-detection paths differ there, and
+  the fake-omp `.py` substitution must work under both interpreters.
+- `release.yml` runs on every push to `master` (serialised through a
+  `concurrency` group): it reuses `test.yml`, and only if that passes it
+  1. reads `MAJOR` from `gigachad.py`,
+  2. finds the highest existing `v<MAJOR>.<N>` tag (numeric sort) and picks
+     `N + 1`, or `1` when the major has no release yet,
+  3. stamps `VERSION = "<MAJOR>.<N>"` into its working copy of
+     `gigachad.py` (the repository keeps `VERSION = f"{MAJOR}.0-dev"`; no
+     commit is made back),
+  4. runs `gh release create v<MAJOR>.<N> gigachad.py --target $GITHUB_SHA
+     --generate-notes`, which creates the tag and the release with the
+     stamped script as the only asset.
+- Version scheme: `MAJOR.N`. `MAJOR` is edited by hand and means
+  backwards-incompatible change; `N` is a release counter within the major.
+  There is no third component because nothing would decide it.
+- A downloaded release prints `gigachad <MAJOR>.<N>` for `--version`; a
+  checkout prints `<MAJOR>.0-dev`.

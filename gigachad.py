@@ -19,7 +19,8 @@ import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 
-VERSION = "0.1.0"
+MAJOR = 0  # bump by hand; a new major means backwards-incompatible changes
+VERSION = f"{MAJOR}.0-dev"  # the release workflow replaces this line with the released version
 MAX_ROUNDS = 3
 MAX_PROPOSALS = 3
 MIN_WIDTH = 20

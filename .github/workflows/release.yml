@@ -2,7 +2,11 @@ name: release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [master]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -15,15 +19,28 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Check tag matches VERSION in gigachad.py
+        with:
+          fetch-depth: 0
+      - name: Compute next version (v<MAJOR>.<N>, N increments per release)
+        id: version
         run: |
-          tag="${GITHUB_REF_NAME#v}"
-          version="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' gigachad.py)"
-          if [ "$tag" != "$version" ]; then
-            echo "tag v$tag does not match VERSION=$version in gigachad.py" >&2
-            exit 1
-          fi
-      - name: Create GitHub release with the script attached
+          major="$(sed -n 's/^MAJOR = \([0-9]\+\).*/\1/p' gigachad.py)"
+          test -n "$major" || { echo "MAJOR not found in gigachad.py" >&2; exit 1; }
+          latest="$(git tag --list "v$major.*" | sed "s/^v$major\.//" | grep -E '^[0-9]+$' | sort -n | tail -1)"
+          next=$(( ${latest:--0} + 1 ))
+          echo "version=$major.$next" >> "$GITHUB_OUTPUT"
+          echo "releasing v$major.$next (previous: ${latest:+v$major.}${latest:-none})"
+      - name: Stamp the version into the script
+        run: |
+          sed -i 's/^VERSION = .*/VERSION = "${{ steps.version.outputs.version }}"/' gigachad.py
+          grep -q '^VERSION = "${{ steps.version.outputs.version }}"$' gigachad.py
+          python3 gigachad.py --version
+      - name: Create tag and GitHub release with the script attached
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" gigachad.py --title "gigachad $GITHUB_REF_NAME" --generate-notes
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" gigachad.py \
+            --target "$GITHUB_SHA" \
+            --title "gigachad v$VERSION" \
+            --generate-notes
