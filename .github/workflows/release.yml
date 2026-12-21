@@ -1,0 +1,29 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check tag matches VERSION in gigachad.py
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(python3 -c 'import gigachad; print(gigachad.VERSION)')"
+          if [ "$tag" != "$version" ]; then
+            echo "tag v$tag does not match VERSION=$version in gigachad.py" >&2
+            exit 1
+          fi
+      - name: Create GitHub release with the script attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" gigachad.py --title "gigachad $GITHUB_REF_NAME" --generate-notes

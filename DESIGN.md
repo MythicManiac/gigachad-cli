@@ -14,6 +14,9 @@ tests/             pytest suite; never invokes the real omp binary
   fake_omp.py      stand-in for `omp` that emits omp's `--mode json` event stream
   test_*.py
 pyproject.toml     poetry project; no runtime dependencies, pytest as dev dependency
+.github/workflows/
+  test.yml         pytest on ubuntu/windows/macos x Python 3.12/3.13 (push, PR)
+  release.yml      on tag v*: run test.yml, then publish gigachad.py as a GitHub release asset
 README.md          master spec (end-user behaviour)
 DESIGN.md          this file
 AGENTS.md          how work on this repository is done
@@ -369,3 +372,15 @@ python gigachad.py -n "list files"   # manual run against real omp
 
 The script is not packaged: always install with `--no-root` (the installed
 poetry 1.7 has no `package-mode`).
+
+## CI and releases
+
+- `test.yml` runs the suite on every push to `master` and every pull
+  request, across Linux, Windows, and macOS with Python 3.12 and 3.13.
+  Windows coverage matters: the raw-key and shell-detection paths differ
+  there, and the fake-omp `.py` substitution must work under both
+  interpreters.
+- `release.yml` triggers on a `v*` tag, reuses `test.yml`, verifies that the
+  tag equals `VERSION` in `gigachad.py`, and creates a GitHub release with
+  `gigachad.py` as its only asset (`gh release create --generate-notes`).
+  The script is the release; there is no packaging step.

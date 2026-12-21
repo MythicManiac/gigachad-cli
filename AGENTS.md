@@ -32,6 +32,9 @@ DESIGN.md. Never change behaviour in code without the README reflecting it.
 - Verify before declaring done: run the test suite and a smoke run of the
   changed path (against the fake omp; the real omp is exercised only by the
   owner).
+- Releasing: bump `VERSION` in `gigachad.py`, commit, tag `v<VERSION>`,
+  push the tag. The release workflow runs the suite and publishes the
+  script; a tag that does not match `VERSION` fails the workflow.
 
 ## Technical constraints
 

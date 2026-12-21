@@ -126,7 +126,9 @@ $ gigachad --note ffmpeg is available
 
 - Requirements: Python 3.12 or newer, `omp` installed and authenticated.
 - The script is a single file with no dependencies beyond the Python standard
-  library. Put it anywhere and alias it in your shell rc:
+  library. Download `gigachad.py` from the latest
+  [GitHub release](https://github.com/MythicManiac/gigachad-cli/releases)
+  (or clone the repository), put it anywhere, and alias it in your shell rc:
 
   ```sh
   alias gigachad='python /path/to/gigachad.py'
